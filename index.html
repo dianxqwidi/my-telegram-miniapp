@@ -430,14 +430,9 @@ if (inTG) {
   tg.BackButton.onClick(() => go('home'));
 }
 
+
 async function checkAdminAccess() {
   const app = document.getElementById('app');
-
-  app.innerHTML = `
-    <div style="color:white;text-align:center;padding:50px 20px">
-      Перевірка доступу...
-    </div>
-  `;
 
   if (!inTG || !tg.initData) {
     app.innerHTML = `
@@ -449,39 +444,73 @@ async function checkAdminAccess() {
     return;
   }
 
-  try {
-    const response = await fetch('/api/check-admin', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({
-        initData: tg.initData
-      })
+  app.innerHTML = `
+    <div style="color:white;text-align:center;padding:60px 20px">
+      <h2>Вхід адміністратора</h2>
+      <p>Введіть пароль для доступу до магазину</p>
+
+      <form id="adminLoginForm">
+        <input
+          id="adminPassword"
+          type="password"
+          placeholder="Пароль адміністратора"
+          autocomplete="current-password"
+          required
+          style="padding:14px;width:100%;max-width:300px;
+          box-sizing:border-box;border-radius:10px;
+          border:none;margin:15px 0;font-size:16px"
+        >
+
+        <button
+          type="submit"
+          style="padding:14px 25px;border:none;
+          border-radius:10px;background:#5271ff;
+          color:white;font-size:16px;cursor:pointer"
+        >
+          Увійти
+        </button>
+      </form>
+
+      <p id="loginMessage" style="margin-top:20px"></p>
+    </div>
+  `;
+
+  document.getElementById('adminLoginForm')
+    .addEventListener('submit', async (event) => {
+      event.preventDefault();
+
+      const password = document.getElementById('adminPassword').value;
+      const message = document.getElementById('loginMessage');
+      const button = event.target.querySelector('button');
+
+      button.disabled = true;
+      message.textContent = 'Перевірка доступу...';
+
+      try {
+        const response = await fetch('/api/check-admin', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            initData: tg.initData,
+            password: password
+          })
+        });
+
+        const result = await response.json();
+
+        if (response.ok && result.ok) {
+          render();
+        } else {
+          message.textContent = 'Неправильний пароль або немає прав адміністратора.';
+          button.disabled = false;
+        }
+      } catch (error) {
+        message.textContent = 'Помилка з’єднання. Спробуйте ще раз.';
+        button.disabled = false;
+      }
     });
-
-    const result = await response.json();
-
-    if (!response.ok || !result.ok) {
-      app.innerHTML = `
-        <div style="color:white;text-align:center;padding:50px 20px">
-          <h2>Доступ заборонено</h2>
-          <p>У вас немає прав адміністратора.</p>
-        </div>
-      `;
-      return;
-    }
-
-    render();
-
-  } catch (error) {
-    app.innerHTML = `
-      <div style="color:white;text-align:center;padding:50px 20px">
-        <h2>Помилка авторизації</h2>
-        <p>Не вдалося перевірити доступ. Спробуйте пізніше.</p>
-      </div>
-    `;
-  }
 }
 
 checkAdminAccess();

@@ -10,12 +10,22 @@ module.exports = (req, res) => {
     }
 
     try {
-        const { initData } = req.body || {};
+        const { initData, password } = req.body || {};
 
-        if (!initData || typeof initData !== "string") {
+        if (!process.env.BOT_TOKEN ||
+            !process.env.ADMIN_PASSWORD ||
+            !process.env.ADMIN_IDS) {
+            return res.status(500).json({
+                ok: false,
+                message: "Server configuration error"
+            });
+        }
+
+        if (!initData || typeof initData !== "string" ||
+            !password || typeof password !== "string") {
             return res.status(401).json({
                 ok: false,
-                message: "Telegram authorization required"
+                message: "Authorization required"
             });
         }
 
@@ -54,16 +64,17 @@ module.exports = (req, res) => {
         if (!valid) {
             return res.status(401).json({
                 ok: false,
-                message: "Invalid Telegram signature"
+                message: "Invalid authorization"
             });
         }
 
         const authDate = Number(params.get("auth_date"));
+        const now = Math.floor(Date.now() / 1000);
 
         if (
             !Number.isFinite(authDate) ||
-            authDate > Math.floor(Date.now() / 1000) + 30 ||
-            Math.floor(Date.now() / 1000) - authDate > 86400
+            authDate > now + 30 ||
+            now - authDate > 86400
         ) {
             return res.status(401).json({
                 ok: false,
@@ -73,12 +84,25 @@ module.exports = (req, res) => {
 
         const user = JSON.parse(params.get("user") || "{}");
 
-        const adminIds = (process.env.ADMIN_IDS || "")
+        const adminIds = process.env.ADMIN_IDS
             .split(",")
             .map(id => id.trim())
             .filter(Boolean);
 
-        if (!adminIds.includes(String(user.id))) {
+        const isAdmin = adminIds.includes(String(user.id));
+
+        const expectedPassword = Buffer.from(
+            process.env.ADMIN_PASSWORD,
+            "utf8"
+        );
+
+        const enteredPassword = Buffer.from(password, "utf8");
+
+        const passwordCorrect =
+            expectedPassword.length === enteredPassword.length &&
+            crypto.timingSafeEqual(expectedPassword, enteredPassword);
+
+        if (!isAdmin || !passwordCorrect) {
             return res.status(403).json({
                 ok: false,
                 message: "Access denied"
