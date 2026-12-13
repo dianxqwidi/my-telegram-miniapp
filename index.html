@@ -419,11 +419,72 @@ requestAnimationFrame(snowFrame);
 let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { fit(); garland(); }, 150); });
 
 if (inTG) {
-  tg.ready(); tg.expand();
-  try { tg.setHeaderColor('#0a1330'); tg.setBackgroundColor('#0a1330'); } catch (_) {}
+  tg.ready();
+  tg.expand();
+
+  try {
+    tg.setHeaderColor('#0a1330');
+    tg.setBackgroundColor('#0a1330');
+  } catch (_) {}
+
   tg.BackButton.onClick(() => go('home'));
 }
-render();
+
+async function checkAdminAccess() {
+  const app = document.getElementById('app');
+
+  app.innerHTML = `
+    <div style="color:white;text-align:center;padding:50px 20px">
+      Перевірка доступу...
+    </div>
+  `;
+
+  if (!inTG || !tg.initData) {
+    app.innerHTML = `
+      <div style="color:white;text-align:center;padding:50px 20px">
+        <h2>Доступ заборонено</h2>
+        <p>Відкрийте магазин через Telegram.</p>
+      </div>
+    `;
+    return;
+  }
+
+  try {
+    const response = await fetch('/api/check-admin', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        initData: tg.initData
+      })
+    });
+
+    const result = await response.json();
+
+    if (!response.ok || !result.ok) {
+      app.innerHTML = `
+        <div style="color:white;text-align:center;padding:50px 20px">
+          <h2>Доступ заборонено</h2>
+          <p>У вас немає прав адміністратора.</p>
+        </div>
+      `;
+      return;
+    }
+
+    render();
+
+  } catch (error) {
+    app.innerHTML = `
+      <div style="color:white;text-align:center;padding:50px 20px">
+        <h2>Помилка авторизації</h2>
+        <p>Не вдалося перевірити доступ. Спробуйте пізніше.</p>
+      </div>
+    `;
+  }
+}
+
+checkAdminAccess();
 </script>
 </body>
 </html>
